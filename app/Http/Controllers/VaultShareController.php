@@ -30,7 +30,7 @@ class VaultShareController extends Controller
         $share = \App\Models\VaultShare::create([
             'project_id' => $validated['project_id'],
             'value' => $validated['value'],
-            'name' => $validated['name'],
+            'name' => $validated['name'] ?? null,
             'expires_at' => $expiresAt,
             'allowed_views' => $validated['allowed_views'],
         ]);

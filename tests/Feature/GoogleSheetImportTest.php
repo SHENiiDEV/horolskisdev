@@ -13,6 +13,12 @@ class GoogleSheetImportTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+    }
+
     public function test_can_import_vaults_from_google_sheet()
     {
         $user = User::create([
@@ -20,6 +26,7 @@ class GoogleSheetImportTest extends TestCase
             'email' => 'test@example.com',
             'password' => bcrypt('password'),
         ]);
+        $user->assignRole('admin');
 
         $client = \App\Models\Client::create(['name' => 'Test Client', 'email' => 'client@example.com']);
         $project = Project::create([
@@ -81,6 +88,7 @@ class GoogleSheetImportTest extends TestCase
             'email' => 'test@example.com',
             'password' => bcrypt('password'),
         ]);
+        $user->assignRole('admin');
 
         $client = \App\Models\Client::create(['name' => 'Test Client', 'email' => 'client@example.com']);
         $project = Project::create([
@@ -105,6 +113,7 @@ class GoogleSheetImportTest extends TestCase
             'email' => 'test@example.com',
             'password' => bcrypt('password'),
         ]);
+        $user->assignRole('admin');
 
         $client = \App\Models\Client::create(['name' => 'Test Client', 'email' => 'client@example.com']);
         $project = Project::create([
