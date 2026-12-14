@@ -1,8 +1,7 @@
 <?php
 
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\ClientController; // We'll create this next
-use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ClientController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -30,25 +29,31 @@ Route::middleware('auth')->group(function () {
     Route::resource('projects', \App\Http\Controllers\ProjectController::class);
     Route::get('/invoices/create-from-tasks', [\App\Http\Controllers\InvoiceController::class, 'createFromTasks'])->name('invoices.create-from-tasks');
     Route::resource('invoices', \App\Http\Controllers\InvoiceController::class);
-    Route::post('/integrations', [\App\Http\Controllers\IntegrationController::class, 'store'])->name('integrations.store');
-    Route::delete('/integrations/{integration}', [\App\Http\Controllers\IntegrationController::class, 'destroy'])->name('integrations.destroy');
+    Route::middleware('can:manage-projects')->group(function () {
+        Route::post('/integrations', [\App\Http\Controllers\IntegrationController::class, 'store'])->name('integrations.store');
+        Route::delete('/integrations/{integration}', [\App\Http\Controllers\IntegrationController::class, 'destroy'])->name('integrations.destroy');
+    });
     Route::get('/integrations/{integration}/download', [\App\Http\Controllers\IntegrationController::class, 'download'])->name('integrations.download');
 
     // Telegram
-    Route::get('/telegram', [\App\Http\Controllers\TelegramController::class, 'index'])->name('telegram.index');
+    Route::get('/telegram', [\App\Http\Controllers\TelegramController::class, 'index'])->middleware('can:view-telegram')->name('telegram.index');
 
     Route::get('/kanban', [\App\Http\Controllers\TaskController::class, 'kanban'])->name('tasks.kanban');
     Route::resource('tasks', \App\Http\Controllers\TaskController::class);
     Route::resource('vaults', \App\Http\Controllers\VaultController::class);
-    Route::post('/projects/{project}/vaults/import', [\App\Http\Controllers\ProjectController::class, 'importVault'])->name('projects.vaults.import');
-    Route::get('/projects/{project}/logs/stream', [\App\Http\Controllers\ProjectLogController::class, 'stream'])->name('projects.logs.stream');
-    Route::post('/projects/{project}/terminal', [\App\Http\Controllers\ProjectTerminalController::class, 'execute'])->name('projects.terminal.execute');
-    Route::post('/projects/{project}/terminal/autocomplete', [\App\Http\Controllers\ProjectTerminalController::class, 'autocomplete'])->name('projects.terminal.autocomplete');
 
-    // File Manager
-    Route::get('/projects/{project}/files', [\App\Http\Controllers\ProjectFileController::class, 'index'])->name('projects.files.index');
-    Route::get('/projects/{project}/files/content', [\App\Http\Controllers\ProjectFileController::class, 'show'])->name('projects.files.show');
-    Route::post('/projects/{project}/files/update', [\App\Http\Controllers\ProjectFileController::class, 'update'])->name('projects.files.update');
+    // Server access over SSH (vault import, logs, terminal, file manager)
+    Route::middleware('can:manage-projects')->group(function () {
+        Route::post('/projects/{project}/vaults/import', [\App\Http\Controllers\ProjectController::class, 'importVault'])->name('projects.vaults.import');
+        Route::get('/projects/{project}/logs/stream', [\App\Http\Controllers\ProjectLogController::class, 'stream'])->name('projects.logs.stream');
+        Route::post('/projects/{project}/terminal', [\App\Http\Controllers\ProjectTerminalController::class, 'execute'])->name('projects.terminal.execute');
+        Route::post('/projects/{project}/terminal/autocomplete', [\App\Http\Controllers\ProjectTerminalController::class, 'autocomplete'])->name('projects.terminal.autocomplete');
+
+        // File Manager
+        Route::get('/projects/{project}/files', [\App\Http\Controllers\ProjectFileController::class, 'index'])->name('projects.files.index');
+        Route::get('/projects/{project}/files/content', [\App\Http\Controllers\ProjectFileController::class, 'show'])->name('projects.files.show');
+        Route::post('/projects/{project}/files/update', [\App\Http\Controllers\ProjectFileController::class, 'update'])->name('projects.files.update');
+    });
 
     Route::post('/vaults/share', [\App\Http\Controllers\VaultShareController::class, 'store'])->name('vault-shares.store');
     Route::resource('time-entries', \App\Http\Controllers\TimeEntryController::class)->only(['index', 'update', 'destroy']);
@@ -62,28 +67,35 @@ Route::middleware('auth')->group(function () {
     Route::get('/search', [\App\Http\Controllers\SearchController::class, 'index'])->name('search');
 
     // Plugins
-    Route::post('plugins/process-queue', [\App\Http\Controllers\PluginController::class, 'processQueue'])->name('plugins.processQueue');
-    Route::resource('plugins', \App\Http\Controllers\PluginController::class);
-    Route::post('plugins/{plugin}/version', [\App\Http\Controllers\PluginController::class, 'uploadVersion'])->name('plugins.uploadVersion');
-    Route::post('plugins/{plugin}/update-all', [\App\Http\Controllers\PluginController::class, 'updateAllProjects'])->name('plugins.updateAllProjects');
-    Route::post('plugins/{plugin}/revert', [\App\Http\Controllers\PluginController::class, 'revertAll'])->name('plugins.revertAll');
-    Route::post('plugins/{plugin}/trigger-project/{project}', [\App\Http\Controllers\PluginController::class, 'triggerSingleProject'])->name('plugins.triggerProject');
-    Route::post('plugins/{plugin}/assign', [\App\Http\Controllers\PluginController::class, 'assignToProject'])->name('plugins.assign');
-    Route::post('projects/{project}/plugins/{plugin}/upgrade', [\App\Http\Controllers\PluginController::class, 'upgradeProjectPlugin'])->name('plugins.upgrade');
-    Route::delete('projects/{project}/plugins/{plugin}', [\App\Http\Controllers\PluginController::class, 'removeProjectPlugin'])->name('plugins.remove');
-    Route::get('/plugin-versions/{pluginVersion}/download', [\App\Http\Controllers\PluginController::class, 'downloadVersion'])->name('plugin-versions.download');
+    Route::middleware('can:view-plugins')->group(function () {
+        Route::resource('plugins', \App\Http\Controllers\PluginController::class)->only(['index']);
+        Route::get('/plugin-versions/{pluginVersion}/download', [\App\Http\Controllers\PluginController::class, 'downloadVersion'])->name('plugin-versions.download');
+    });
+    Route::middleware('can:manage-plugins')->group(function () {
+        Route::post('plugins/process-queue', [\App\Http\Controllers\PluginController::class, 'processQueue'])->name('plugins.processQueue');
+        Route::resource('plugins', \App\Http\Controllers\PluginController::class)->except(['index', 'show']);
+        Route::post('plugins/{plugin}/version', [\App\Http\Controllers\PluginController::class, 'uploadVersion'])->name('plugins.uploadVersion');
+        Route::post('plugins/{plugin}/update-all', [\App\Http\Controllers\PluginController::class, 'updateAllProjects'])->name('plugins.updateAllProjects');
+        Route::post('plugins/{plugin}/revert', [\App\Http\Controllers\PluginController::class, 'revertAll'])->name('plugins.revertAll');
+        Route::post('plugins/{plugin}/trigger-project/{project}', [\App\Http\Controllers\PluginController::class, 'triggerSingleProject'])->name('plugins.triggerProject');
+        Route::post('plugins/{plugin}/assign', [\App\Http\Controllers\PluginController::class, 'assignToProject'])->name('plugins.assign');
+        Route::post('projects/{project}/plugins/{plugin}/upgrade', [\App\Http\Controllers\PluginController::class, 'upgradeProjectPlugin'])->name('plugins.upgrade');
+        Route::delete('projects/{project}/plugins/{plugin}', [\App\Http\Controllers\PluginController::class, 'removeProjectPlugin'])->name('plugins.remove');
+    });
+    // Registered after plugins/create so that "create" is not captured as {plugin}
+    Route::resource('plugins', \App\Http\Controllers\PluginController::class)->only(['show'])->middleware('can:view-plugins');
 
     // Reports / Analytics
-    Route::get('/reports', [\App\Http\Controllers\ReportsController::class, 'index'])->name('reports.index');
-    Route::get('/reports/data', [\App\Http\Controllers\ReportsController::class, 'data'])->name('reports.data');
-    Route::get('/reports/task-progress', [\App\Http\Controllers\ReportsController::class, 'taskProgress'])->name('reports.task-progress');
+    Route::get('/reports', [\App\Http\Controllers\ReportsController::class, 'index'])->middleware('can:view-analytics')->name('reports.index');
+    Route::get('/reports/data', [\App\Http\Controllers\ReportsController::class, 'data'])->middleware('can:view-analytics')->name('reports.data');
+    Route::get('/reports/task-progress', [\App\Http\Controllers\ReportsController::class, 'taskProgress'])->middleware('can:view-task-progress')->name('reports.task-progress');
 
     // Server Status
-    Route::get('/monitors', [\App\Http\Controllers\ServerStatusController::class, 'index'])->name('server-status.index');
+    Route::get('/monitors', [\App\Http\Controllers\ServerStatusController::class, 'index'])->middleware('can:view-server-status')->name('server-status.index');
 
     // Global Logs
-    Route::get('/logs', [\App\Http\Controllers\GlobalLogController::class, 'index'])->name('logs.index');
-    Route::get('/logs/stream', [\App\Http\Controllers\GlobalLogController::class, 'stream'])->name('logs.stream');
+    Route::get('/logs', [\App\Http\Controllers\GlobalLogController::class, 'index'])->middleware('can:view-logs')->name('logs.index');
+    Route::get('/logs/stream', [\App\Http\Controllers\GlobalLogController::class, 'stream'])->middleware('can:view-logs')->name('logs.stream');
 });
 Route::post('/telegram/webhook', [\App\Http\Controllers\TelegramController::class, 'handleWebhook'])->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
 // Public Share Routes

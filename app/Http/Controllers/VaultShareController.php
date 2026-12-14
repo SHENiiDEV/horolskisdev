@@ -16,6 +16,11 @@ class VaultShareController extends Controller
             'allowed_views' => 'required|integer|min:1',
         ]);
 
+        $project = \App\Models\Project::findOrFail($validated['project_id']);
+        if (!$request->user()->canAccessProject($project)) {
+            abort(403);
+        }
+
         // Use 'nullable' so we can explicitly pass null
         $expiresAt = null;
         if (!empty($validated['expires_in'])) {
@@ -25,7 +30,7 @@ class VaultShareController extends Controller
         $share = \App\Models\VaultShare::create([
             'project_id' => $validated['project_id'],
             'value' => $validated['value'],
-            'name' => $validated['name'],
+            'name' => $validated['name'] ?? null,
             'expires_at' => $expiresAt,
             'allowed_views' => $validated['allowed_views'],
         ]);

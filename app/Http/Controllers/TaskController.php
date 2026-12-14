@@ -31,6 +31,10 @@ class TaskController extends Controller
 
     public function clientKanban(\App\Models\Client $client)
     {
+        if (auth()->user()->isClient() && auth()->user()->client_id !== $client->id) {
+            abort(403);
+        }
+
         $tasks = \App\Models\Task::with(['project.client', 'timeEntries', 'invoice'])
             ->whereHas('project', function ($q) use ($client) {
                 $q->where('client_id', $client->id);

@@ -42,6 +42,10 @@ class IntegrationController extends Controller
 
     public function download(\App\Models\ProjectIntegration $integration)
     {
+        if (!auth()->user()->canAccessProject($integration->project)) {
+            abort(403);
+        }
+
         if (!\Illuminate\Support\Facades\Storage::disk('public')->exists($integration->file_path)) {
             abort(404, 'File not found.');
         }
