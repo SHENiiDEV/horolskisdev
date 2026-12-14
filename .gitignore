@@ -23,3 +23,6 @@ Homestead.yaml
 Thumbs.db
 /storage/backups
 
+
+# Deployment archives (contain the database)
+*.zip

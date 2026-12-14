@@ -42,6 +42,18 @@ class User extends Authenticatable
     }
 
     /**
+     * Client users may only access projects of their own client.
+     */
+    public function canAccessProject(?Project $project): bool
+    {
+        if (!$project) {
+            return false;
+        }
+
+        return !$this->isClient() || $project->client_id === $this->client_id;
+    }
+
+    /**
      * The attributes that should be hidden for serialization.
      *
      * @var list<string>

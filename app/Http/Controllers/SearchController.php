@@ -24,25 +24,41 @@ class SearchController extends Controller
             ]);
         }
 
-        $tasks = Task::where('title', 'like', "%{$query}%")
-            ->orWhere('description', 'like', "%{$query}%")
+        $user = $request->user();
+        $clientId = $user->isClient() ? $user->client_id : null;
+        $like = "%{$query}%";
+
+        $tasks = Task::where(function ($q) use ($like) {
+                $q->where('title', 'like', $like)
+                    ->orWhere('description', 'like', $like);
+            })
+            ->when($user->isClient(), fn ($q) => $q->whereHas('project', fn ($p) => $p->where('client_id', $clientId)))
             ->limit(10)
             ->get();
 
-        $projects = Project::where('name', 'like', "%{$query}%")
-            ->orWhere('domain', 'like', "%{$query}%")
+        $projects = Project::where(function ($q) use ($like) {
+                $q->where('name', 'like', $like)
+                    ->orWhere('domain', 'like', $like);
+            })
+            ->when($user->isClient(), fn ($q) => $q->where('client_id', $clientId))
             ->limit(10)
             ->get();
 
-        $clients = Client::where('name', 'like', "%{$query}%")
-            ->orWhere('email', 'like', "%{$query}%")
-            ->limit(10)
-            ->get();
+        // Client users never see the client list
+        $clients = $user->isClient()
+            ? collect()
+            : Client::where('name', 'like', $like)
+                ->orWhere('email', 'like', $like)
+                ->limit(10)
+                ->get();
 
-        $invoices = Invoice::where('public_id', 'like', "%{$query}%")
-            ->orWhere('id', 'like', "%{$query}%") // Exact match usually, but like works for partial ID too
-            ->orWhere('notes', 'like', "%{$query}%")
-            ->orWhere('status', 'like', "%{$query}%")
+        $invoices = Invoice::where(function ($q) use ($like) {
+                $q->where('public_id', 'like', $like)
+                    ->orWhere('id', 'like', $like)
+                    ->orWhere('notes', 'like', $like)
+                    ->orWhere('status', 'like', $like);
+            })
+            ->when($user->isClient(), fn ($q) => $q->where('client_id', $clientId))
             ->limit(10)
             ->get();
 
